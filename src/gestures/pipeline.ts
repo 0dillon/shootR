@@ -94,6 +94,7 @@ class HandProcessor {
   private tipOffX = 0;
   private tipOffY = 0;
   private hasTipOff = false;
+  private mobileCfg: Config | null = null;
 
   constructor(slot: number) {
     this.state = {
@@ -148,14 +149,29 @@ class HandProcessor {
     s.indexReach = dist(w, LM.WRIST, LM.INDEX_TIP) / Math.max(1e-4, dist(w, LM.WRIST, LM.INDEX_MCP));
     const indexExtended = s.indexReach > 1.5;
 
+    // Portrait mobile camera adaptation (aspect < 1): phones held lower in portrait mode
+    // foreshorten vertical lift, run at lower FPS (smearing peak velocity), and place
+    // thumb closer to index in close-up frames. Desktop (aspect >= 1) stays 100% unchanged.
+    let effCfg = cfg;
+    if (aspect !== undefined && aspect < 1) {
+      if (!this.mobileCfg) this.mobileCfg = { ...cfg };
+      else Object.assign(this.mobileCfg, cfg);
+      this.mobileCfg.flickVelDegS = Math.round(cfg.flickVelDegS * 0.72);
+      this.mobileCfg.flickMinAngleDeg = Math.max(8, Math.round(cfg.flickMinAngleDeg * 0.72));
+      this.mobileCfg.fingerFlick = true;
+      this.mobileCfg.pinchEnter = cfg.pinchEnter * 0.84;
+      this.mobileCfg.pinchExit = cfg.pinchExit * 0.88;
+      effCfg = this.mobileCfg;
+    }
+
     // Aim: follow the index fingertip directly when not pinching, anchored to the palm
     // knuckle centre during a pinch so the crosshair stays glued to the pickup.
-    computeAimFeatures(w, s.image, s.features, cfg.mirrorCamera);
+    computeAimFeatures(w, s.image, s.features, effCfg.mirrorCamera);
     s.yaw = s.features[0];
     s.pitch = s.features[1];
-    const tipX = cfg.mirrorCamera ? 1 - s.image[LM.INDEX_TIP * 3] : s.image[LM.INDEX_TIP * 3];
+    const tipX = effCfg.mirrorCamera ? 1 - s.image[LM.INDEX_TIP * 3] : s.image[LM.INDEX_TIP * 3];
     const tipY = s.image[LM.INDEX_TIP * 3 + 1];
-    const pinchingNow = this.pinch.active || (s.pinchDist < cfg.pinchEnter && s.indexReach > cfg.pinchMinReach);
+    const pinchingNow = this.pinch.active || (s.pinchDist < effCfg.pinchEnter && s.indexReach > effCfg.pinchMinReach);
     if (s.indexReach > 1.25 && !pinchingNow) {
       this.tipOffX = tipX - s.features[2];
       this.tipOffY = tipY - s.features[3];
@@ -177,8 +193,8 @@ class HandProcessor {
     // Pinch (reload): require indexReach > pinchMinReach to enter, with hysteresis
     // once active so pressing thumb + index tightly together never cancels a pinch.
     const p = this.pinch;
-    const pinchAllowed = p.active ? s.indexReach > cfg.pinchMinReach - 0.12 : s.indexReach > cfg.pinchMinReach;
-    p.update(t, s.pinchDist, pinchAllowed, cfg);
+    const pinchAllowed = p.active ? s.indexReach > effCfg.pinchMinReach - 0.12 : s.indexReach > effCfg.pinchMinReach;
+    p.update(t, s.pinchDist, pinchAllowed, effCfg);
     s.pinch = p.active;
     s.pinchHeldMs = p.heldMs;
     const cx = s.pinchCursor.x;
@@ -193,27 +209,27 @@ class HandProcessor {
     s.gun = !s.pinch;
     s.gunSince = s.gun ? t - this.firstSeenT : 0;
 
-    // Fire: upward hand flick (2D), finger-gun thumb trigger drop, or (opt-in) extended index flick (2D).
+    // Fire: upward hand flick (2D), finger-gun thumb trigger drop, or (opt-in / mobile) extended index flick (2D).
     if (!indexExtended) {
       // Forget curled-finger history: uncurling the index must not look like a recoil.
       this.indexCurledAt = t;
       this.fingerFlick.reset();
     }
-    const thumbEligible = cfg.thumbTrigger && s.gun && indexExtended && s.pinchDist > cfg.pinchExit;
+    const thumbEligible = effCfg.thumbTrigger && s.gun && indexExtended && s.pinchDist > effCfg.pinchExit;
     if (!thumbEligible) {
       this.thumbBlockedAt = t;
       this.thumbFlick.reset();
     }
-    const fingerReady = cfg.fingerFlick && s.gun && indexExtended && t - this.indexCurledAt > 200;
+    const fingerReady = effCfg.fingerFlick && s.gun && indexExtended && t - this.indexCurledAt > 200;
     const thumbReady = thumbEligible && t - this.thumbBlockedAt > 180;
-    const canFire = s.gun && t - this.lastShotT >= cfg.minShotIntervalMs && t - this.lastPinchT > AFTER_PINCH_MS && t - this.firstSeenT > SETTLE_MS;
-    const palmFr = this.flick.update(t, s.elev, s.aim.x, s.aim.y, canFire, true, cfg);
+    const canFire = s.gun && t - this.lastShotT >= effCfg.minShotIntervalMs && t - this.lastPinchT > AFTER_PINCH_MS && t - this.firstSeenT > SETTLE_MS;
+    const palmFr = this.flick.update(t, s.elev, s.aim.x, s.aim.y, canFire, true, effCfg);
     // Only fed while the index is extended, so curled-finger samples never enter its history.
-    const fingerFr = cfg.fingerFlick && indexExtended
-      ? this.fingerFlick.update(t, computeFingerLift(s.image, aspect), s.aim.x, s.aim.y, canFire && fingerReady, true, cfg)
+    const fingerFr = effCfg.fingerFlick && indexExtended
+      ? this.fingerFlick.update(t, computeFingerLift(s.image, aspect), s.aim.x, s.aim.y, canFire && fingerReady, true, effCfg)
       : null;
     const thumbFr = thumbEligible
-      ? this.thumbFlick.update(t, computeThumbHammer(s.image, aspect), s.aim.x, s.aim.y, canFire && thumbReady, true, cfg)
+      ? this.thumbFlick.update(t, computeThumbHammer(s.image, aspect), s.aim.x, s.aim.y, canFire && thumbReady, true, effCfg)
       : null;
     s.pitchVel = Math.max(this.flick.lastVel, fingerReady ? this.fingerFlick.lastVel : -Infinity);
     const fr = palmFr ?? thumbFr ?? fingerFr;
