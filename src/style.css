@@ -24,7 +24,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); user-select: none; }
+html, body { margin: 0; height: 100%; height: 100dvh; overflow: hidden; background: var(--bg); user-select: none; }
 
 #app { position: fixed; inset: 0; }
 
@@ -537,8 +537,27 @@ table.stats td:last-child { text-align: right; font-weight: 700; font-family: va
 #settings fieldset button { margin: 4px 6px 4px 0; font-size: 12.5px; padding: 6px 10px; }
 
 @media (max-width: 600px) {
+  .panel { padding: 18px 18px; border-radius: 14px; }
+  .panel.hero { width: min(360px, calc(100vw - 24px)); padding: 24px 20px 20px; }
+  .panel.menu { width: calc(100vw - 24px); padding: 16px 16px 14px; }
   .mode-cards { grid-template-columns: 1fr; gap: 8px; }
-  .brand-title { font-size: 46px; }
+  .mode-card { padding: 11px 12px; }
+  .mode-thumb { width: 38px; height: 38px; }
+  .mode-title { font-size: 19px; }
+  .brand-title { font-size: 42px; }
+  .comic-logo.compact .brand-title { font-size: 30px; }
+  .rage-prompt { font-size: 22px; }
+  .rage-face { width: 150px; height: 110px; }
+  .rage-label { font-size: 15px; margin: 2px 0 14px; }
+  .corner { left: 10px; bottom: max(10px, env(safe-area-inset-bottom)); }
+  .corner button { padding: 6px 11px; font-size: 12px; }
+  #status {
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 5px 10px;
+    font-size: 11px;
+    max-width: calc(100vw - 96px);
+  }
   .setting { grid-template-columns: 1fr 105px 48px; }
   #debug { width: calc(100vw - 24px); }
 }

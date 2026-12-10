@@ -4,6 +4,11 @@
 export const MAG_SIZE = 6;
 export const PICKUP_GRAB_SLACK = 110;
 
+/** Responsive grab slack: 110 px on desktop, scales down on narrow mobile screens so pickups don't turn the whole screen yellow. */
+export function pickupGrabSlack(w: number, h: number): number {
+  return Math.min(PICKUP_GRAB_SLACK, Math.max(36, Math.min(w, h) * 0.12));
+}
+
 export interface Pickup {
   id: number;
   x: number;
@@ -34,6 +39,8 @@ export class AmmoSystem {
   readonly pickups: Pickup[] = [];
   private nextId = 1;
   private spawnTimer = 0;
+  private lastW = 1920;
+  private lastH = 1080;
   private pinchTracks = new Map<number, PinchTrack>();
   /** Progress (0..1) of the current grab per pickup id, for rendering. */
   readonly grabProgress = new Map<number, number>();
@@ -60,6 +67,8 @@ export class AmmoSystem {
   }
 
   update(dtSec: number, now: number, w: number, h: number): void {
+    this.lastW = w;
+    this.lastH = h;
     if (this.infinite) {
       this.pickups.length = 0;
       return;
@@ -67,8 +76,9 @@ export class AmmoSystem {
     const want = this.ammo < MAG_SIZE ? this.maxPickups : 0;
     this.spawnTimer -= dtSec;
     if (this.pickups.length < want && this.spawnTimer <= 0) {
-      const r = Math.max(34, Math.min(w, h) * 0.045);
-      const margin = r + 40;
+      const minSide = Math.min(w, h);
+      const r = minSide < 520 ? Math.max(24, minSide * 0.068) : Math.max(34, minSide * 0.045);
+      const margin = r + (minSide < 520 ? 24 : 40);
       const ang = Math.random() * Math.PI * 2;
       const sp = 30 + Math.random() * 40;
       this.pickups.push({
@@ -140,8 +150,8 @@ export class AmmoSystem {
       }
       tr.wasActive = true;
       if (tr.consumed) continue;
-      // Generous slack: a hand-held crosshair jitters and pickups drift.
-      const p = this.pickupAt(pi.x, pi.y, PICKUP_GRAB_SLACK);
+      // Generous slack on desktop; scaled cleanly on narrow mobile viewports.
+      const p = this.pickupAt(pi.x, pi.y, pickupGrabSlack(this.lastW, this.lastH));
       if (!p) {
         tr.pickupId = -1;
         continue;

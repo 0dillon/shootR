@@ -567,10 +567,12 @@ export class Weapon3DView {
     const bobY = Math.cos(now * 0.0044) * 0.005;
 
     const isTommy = this.kind === 'tommy';
-    // Tucked sleekly into the bottom-right corner, well clear of targets & Big Head
-    const baseX = isTommy ? 0.50 : 0.42;
-    const baseY = isTommy ? -0.45 : -0.39;
-    const baseZ = isTommy ? -1.18 : -0.96;
+    // Scale horizontal offset & depth on narrow portrait mobile screens so the 3D gun never clips off the right edge
+    const aspect = w / Math.max(1, h);
+    const portraitScale = Math.min(1, aspect / 1.05);
+    const baseX = (isTommy ? 0.50 : 0.42) * (0.45 + 0.55 * portraitScale);
+    const baseY = (isTommy ? -0.45 : -0.39) - (1 - portraitScale) * 0.14;
+    const baseZ = (isTommy ? -1.18 : -0.96) - (1 - portraitScale) * 0.28;
 
     this.pivot.position.set(
       baseX + this.curOffX + bobX,

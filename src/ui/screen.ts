@@ -3,7 +3,7 @@
 import type { Config, ConfigStore } from '../config';
 import type { AimMapper } from '../aim/calibration';
 import type { AmmoSystem } from '../game/ammo';
-import { MAG_SIZE } from '../game/ammo';
+import { MAG_SIZE, pickupGrabSlack } from '../game/ammo';
 import type { GesturePipeline, HandState, PipelineOutput } from '../gestures/pipeline';
 import type { Tracker } from '../tracking/landmarker';
 import { HAND_CONNECTIONS } from '../tracking/types';
@@ -69,8 +69,8 @@ export function gunHand(hands: HandState[]): HandState | null {
 
 export function trackerStatus(app: AppCtx, ammo: AmmoSystem | null): string {
   if (app.replaying) return `Replay · ${handStatus(app, ammo)}`;
-  if (!app.tracker) return 'Click to shoot · Click ammo to reload';
-  if (app.input.mouseMode) return 'Mouse mode (M for hand)';
+  if (!app.tracker) return 'Tap to shoot · Tap ammo to reload';
+  if (app.input.mouseMode) return 'Touch / Mouse (M for hand)';
   if (!app.input.handsFresh) return 'Waiting for camera…';
   return handStatus(app, ammo);
 }
@@ -79,10 +79,10 @@ function handStatus(app: AppCtx, ammo: AmmoSystem | null): string {
   const hands = app.input.hands;
   if (hands.length === 0) return 'Show your hand to aim';
   const empty = ammo !== null && !ammo.infinite && ammo.ammo === 0;
-  if (hands.some((h) => h.pinch)) return 'Hold pinch on ammo to reload';
-  if (empty) return 'Out of ammo — pinch the floating drum!';
-  const mag = ammo && !ammo.infinite ? ` (${ammo.ammo}/${MAG_SIZE})` : '';
-  return `Ready${mag} — flick up to shoot`;
+  if (hands.some((h) => h.pinch)) return 'Pinch on ammo to reload';
+  if (empty) return 'Empty — pinch ammo!';
+  const mag = ammo && !ammo.infinite ? ` ${ammo.ammo}/${MAG_SIZE}` : '';
+  return `Ready${mag} · Flick up to shoot`;
 }
 
 /** Draw crosshairs for each aiming hand and pinch cursors for pinching hands. */
@@ -91,15 +91,16 @@ export function drawPointers(ctx: CanvasRenderingContext2D, app: AppCtx, ammo: A
   const now = performance.now();
   const shotAge = now - app.fx.lastShotAt;
   const bloom = shotAge >= 0 && shotAge < 150 ? 1 - shotAge / 150 : 0;
+  const slack = pickupGrabSlack(app.w, app.h);
   for (const p of app.input.pinches()) {
     let prog = 0;
     if (ammo) for (const v of ammo.grabProgress.values()) prog = Math.max(prog, v);
     if (p.active) drawPinchCursor(ctx, p.x, p.y, true, prog);
   }
   for (const a of app.input.aims()) {
-    const overPickup = !!ammo && ammo.pickups.some((p) => Math.hypot(a.x - p.x, a.y - p.y) < p.r + 110);
+    const overPickup = !!ammo && ammo.pickups.some((p) => Math.hypot(a.x - p.x, a.y - p.y) < p.r + slack);
     const col = empty ? COLORS.empty : overPickup ? COLORS.pinch : COLORS.ready;
-    drawCrosshair(ctx, a.x, a.y, col, 23, bloom);
+    drawCrosshair(ctx, a.x, a.y, col, app.w < 520 ? 19 : 23, bloom);
   }
 }
 

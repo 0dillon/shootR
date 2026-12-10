@@ -3,7 +3,7 @@
 // unleashes a continuous full-auto burst following your live fingertip (flick
 // again to keep spraying non-stop); mouse/space hold sprays continuously.
 
-import { PICKUP_GRAB_SLACK } from '../../game/ammo';
+import { pickupGrabSlack } from '../../game/ammo';
 import { button } from '../settingsPanel';
 import { COLORS, drawComicCard, drawPickup } from '../fx';
 import type { InputEvent } from '../input';
@@ -446,8 +446,9 @@ export class TommyScreen implements Screen {
     }
 
     const aims = this.app.input.aims();
+    const slack = pickupGrabSlack(w, h);
     for (const p of ammo.pickups) {
-      const inRange = aims.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < p.r + PICKUP_GRAB_SLACK);
+      const inRange = aims.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < p.r + slack);
       drawPickup(ctx, p, now, ammo.grabProgress.get(p.id) ?? 0, inRange);
     }
 
@@ -457,29 +458,34 @@ export class TommyScreen implements Screen {
     } else {
       this.drawTommyGun(ctx, w, h, leadAim.x, leadAim.y, now);
     }
-    this.drawBossBar(ctx, w, inKO);
-    this.drawDrumHud(ctx, 64, h - 122);
+
+    const compact = w < 520;
+    this.drawBossBar(ctx, w, inKO, compact);
+    this.drawDrumHud(ctx, compact ? 44 : 64, h - (compact ? 102 : 122), compact);
 
     // Top-left Score + KOs badge
-    drawComicCard(ctx, 14, 14, 140, 54);
+    const pad = compact ? 10 : 14;
+    const scW = compact ? 104 : 140;
+    drawComicCard(ctx, pad, pad, scW, compact ? 46 : 54);
     ctx.textAlign = 'left';
-    ctx.font = '800 19px "Barlow Condensed", system-ui, sans-serif';
+    ctx.font = `800 ${compact ? 16 : 19}px "Barlow Condensed", system-ui, sans-serif`;
     ctx.fillStyle = COLORS.text;
-    ctx.fillText(`SCORE ${this.score}`, 25, 37);
-    ctx.font = '700 12.5px "Space Grotesk", system-ui, sans-serif';
+    ctx.fillText(`SCORE ${this.score}`, pad + 10, pad + (compact ? 20 : 23));
+    ctx.font = `700 ${compact ? 11 : 12.5}px "Space Grotesk", system-ui, sans-serif`;
     ctx.fillStyle = COLORS.pinch;
-    ctx.fillText(`KOs ${this.koCount}`, 25, 56);
+    ctx.fillText(`KOs ${this.koCount}`, pad + 10, pad + (compact ? 37 : 42));
 
     // Top-right Hits + Combo badge
-    drawComicCard(ctx, w - 140, 14, 126, this.combo >= 3 ? 54 : 38);
+    const htW = compact ? 98 : 126;
+    drawComicCard(ctx, w - htW - pad, pad, htW, this.combo >= 3 ? (compact ? 46 : 54) : (compact ? 34 : 38));
     ctx.textAlign = 'right';
-    ctx.font = '800 19px "Barlow Condensed", system-ui, sans-serif';
+    ctx.font = `800 ${compact ? 16 : 19}px "Barlow Condensed", system-ui, sans-serif`;
     ctx.fillStyle = COLORS.text;
-    ctx.fillText(`HITS ${this.totalHits}`, w - 25, 37);
+    ctx.fillText(`HITS ${this.totalHits}`, w - pad - 10, pad + (compact ? 20 : 23));
     if (this.combo >= 3) {
-      ctx.font = '700 12.5px "Space Grotesk", system-ui, sans-serif';
+      ctx.font = `700 ${compact ? 11 : 12.5}px "Space Grotesk", system-ui, sans-serif`;
       ctx.fillStyle = COLORS.pinch;
-      ctx.fillText(`COMBO ×${this.combo}`, w - 25, 56);
+      ctx.fillText(`COMBO ×${this.combo}`, w - pad - 10, pad + (compact ? 37 : 42));
     }
 
     drawPointers(ctx, this.app, ammo);
@@ -685,11 +691,11 @@ export class TommyScreen implements Screen {
     ctx.restore();
   }
 
-  private drawBossBar(ctx: CanvasRenderingContext2D, w: number, inKO: boolean): void {
-    const bw = Math.min(340, Math.max(170, w - 340));
-    const bh = 20;
+  private drawBossBar(ctx: CanvasRenderingContext2D, w: number, inKO: boolean, compact = false): void {
+    const bw = compact ? Math.min(280, w - 28) : Math.min(340, Math.max(170, w - 340));
+    const bh = compact ? 16 : 20;
     const bx = (w - bw) / 2;
-    const by = 16;
+    const by = compact ? 64 : 16;
     const frac = this.bossMaxHp > 0 ? this.bossHp / this.bossMaxHp : 0;
 
     drawComicCard(ctx, bx, by, bw, bh, 'rgba(20, 22, 27, 0.88)', 8);
@@ -702,17 +708,17 @@ export class TommyScreen implements Screen {
       ctx.fill();
     }
     const label = inKO ? 'KNOCKED OUT' : `BIG HEAD  ${this.bossHp}/${this.bossMaxHp}`;
-    ctx.font = '800 13px "Barlow Condensed", system-ui, sans-serif';
-    const tw = ctx.measureText(label).width + 18;
-    drawComicCard(ctx, w / 2 - tw / 2, by + bh + 6, tw, 21, inKO ? COLORS.pinch : 'rgba(20, 22, 27, 0.86)', 6);
+    ctx.font = `800 ${compact ? 12 : 13}px "Barlow Condensed", system-ui, sans-serif`;
+    const tw = ctx.measureText(label).width + 16;
+    drawComicCard(ctx, w / 2 - tw / 2, by + bh + 5, tw, compact ? 19 : 21, inKO ? COLORS.pinch : 'rgba(20, 22, 27, 0.86)', 6);
     ctx.fillStyle = inKO ? COLORS.ink : COLORS.text;
     ctx.textAlign = 'center';
-    ctx.fillText(label, w / 2, by + bh + 21);
+    ctx.fillText(label, w / 2, by + bh + (compact ? 19 : 21));
     ctx.restore();
   }
 
-  private drawDrumHud(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
-    const r = 35;
+  private drawDrumHud(ctx: CanvasRenderingContext2D, cx: number, cy: number, compact = false): void {
+    const r = compact ? 28 : 35;
     ctx.save();
     ctx.fillStyle = this.drum === 0 ? 'rgba(68, 20, 18, 0.92)' : 'rgba(20, 22, 27, 0.88)';
     ctx.strokeStyle = this.drum === 0 ? COLORS.empty : 'rgba(255, 255, 255, 0.18)';
@@ -728,29 +734,29 @@ export class TommyScreen implements Screen {
       const a = -Math.PI / 2 + (i / pips) * Math.PI * 2;
       ctx.fillStyle = i < lit ? '#e6b83a' : 'rgba(255,255,255,0.12)';
       ctx.beginPath();
-      ctx.arc(cx + Math.cos(a) * (r - 8), cy + Math.sin(a) * (r - 8), 2.2, 0, Math.PI * 2);
+      ctx.arc(cx + Math.cos(a) * (r - (compact ? 6 : 8)), cy + Math.sin(a) * (r - (compact ? 6 : 8)), compact ? 1.8 : 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
     ctx.fillStyle = this.drum === 0 ? '#ff6b57' : COLORS.text;
-    ctx.font = '800 22px "Barlow Condensed", system-ui, sans-serif';
+    ctx.font = `800 ${compact ? 18 : 22}px "Barlow Condensed", system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(`${this.drum}`, cx, cy + 8);
+    ctx.fillText(`${this.drum}`, cx, cy + (compact ? 6 : 8));
 
     const lbl = this.drum === 0 ? 'RELOAD' : 'DRUM';
-    ctx.font = '800 12px "Barlow Condensed", system-ui, sans-serif';
-    const tw = ctx.measureText(lbl).width + 14;
-    drawComicCard(ctx, cx - tw / 2, cy + r - 3, tw, 19, this.drum === 0 ? COLORS.red : 'rgba(20, 22, 27, 0.9)', 5);
+    ctx.font = `800 ${compact ? 10.5 : 12}px "Barlow Condensed", system-ui, sans-serif`;
+    const tw = ctx.measureText(lbl).width + 12;
+    drawComicCard(ctx, cx - tw / 2, cy + r - 3, tw, compact ? 17 : 19, this.drum === 0 ? COLORS.red : 'rgba(20, 22, 27, 0.9)', 5);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(lbl, cx, cy + r + 10);
+    ctx.fillText(lbl, cx, cy + r + (compact ? 9 : 10));
     ctx.restore();
   }
 
   status(): string {
     if (!this.app.tracker || this.app.input.mouseMode) {
-      return this.drum === 0 ? 'Click floating ammo to reload!' : 'Hold click or Space to spray!';
+      return this.drum === 0 ? 'Tap ammo to reload!' : 'Hold to spray!';
     }
-    if (this.drum === 0) return 'Pinch the floating drum to reload!';
-    return `${trackerStatus(this.app, null)} · Flick to spray!`;
+    if (this.drum === 0) return 'Pinch ammo to reload!';
+    return `${trackerStatus(this.app, null)} · Flick to spray`;
   }
 }

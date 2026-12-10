@@ -1025,12 +1025,13 @@ export function drawCameraFrame(ctx: CanvasRenderingContext2D, w: number, h: num
 }
 
 /** Crisp dark-graphite ammo tray with metallic brass & copper cartridges. */
-export function drawAmmo(ctx: CanvasRenderingContext2D, ammo: number, mag: number, x: number, y: number): void {
-  const padX = 12;
-  const padY = 9;
-  const spacing = 15;
-  const trayW = padX * 2 + mag * spacing + (ammo === 0 ? 74 : 42);
-  const trayH = 44;
+export function drawAmmo(ctx: CanvasRenderingContext2D, ammo: number, mag: number, x: number, y: number, compact = false): void {
+  const padX = compact ? 9 : 12;
+  const padY = compact ? 7 : 9;
+  const spacing = compact ? 12 : 15;
+  const bw = compact ? 6.5 : 8;
+  const trayW = padX * 2 + mag * spacing + (ammo === 0 ? (compact ? 58 : 74) : (compact ? 34 : 42));
+  const trayH = compact ? 36 : 44;
 
   drawComicCard(ctx, x - padX, y - padY, trayW, trayH, ammo === 0 ? 'rgba(68, 20, 18, 0.92)' : 'rgba(20, 22, 27, 0.86)', 10);
 
@@ -1038,29 +1039,28 @@ export function drawAmmo(ctx: CanvasRenderingContext2D, ammo: number, mag: numbe
   for (let i = 0; i < mag; i++) {
     const bx = x + i * spacing;
     const loaded = i < ammo;
+    const bodyY = compact ? y + 6 : y + 8;
+    const bodyH = compact ? 14 : 17;
     if (loaded) {
-      // Brass casing
       ctx.fillStyle = '#e6b83a';
-      ctx.fillRect(bx, y + 8, 8, 17);
-      // Copper jacketed tip
+      ctx.fillRect(bx, bodyY, bw, bodyH);
       ctx.fillStyle = '#d46a34';
       ctx.beginPath();
-      ctx.moveTo(bx, y + 8);
-      ctx.quadraticCurveTo(bx + 4, y - 1, bx + 8, y + 8);
+      ctx.moveTo(bx, bodyY);
+      ctx.quadraticCurveTo(bx + bw * 0.5, bodyY - (compact ? 7 : 9), bx + bw, bodyY);
       ctx.closePath();
       ctx.fill();
-      // Metallic glint
       ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-      ctx.fillRect(bx + 1.5, y + 9, 1.8, 15);
+      ctx.fillRect(bx + 1.2, bodyY + 1, 1.5, bodyH - 2);
     } else {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-      ctx.fillRect(bx + 1, y + 8, 6, 17);
+      ctx.fillRect(bx + 1, bodyY, bw - 2, bodyH);
     }
   }
 
   ctx.fillStyle = ammo === 0 ? '#ff6b57' : '#f5f5f2';
-  ctx.font = '800 18px "Barlow Condensed", system-ui, sans-serif';
+  ctx.font = `800 ${compact ? 15 : 18}px "Barlow Condensed", system-ui, sans-serif`;
   ctx.textAlign = 'left';
-  ctx.fillText(ammo === 0 ? 'RELOAD' : `${ammo}/${mag}`, x + mag * spacing + 8, y + 19);
+  ctx.fillText(ammo === 0 ? 'RELOAD' : `${ammo}/${mag}`, x + mag * spacing + 6, y + (compact ? 15 : 19));
   ctx.restore();
 }

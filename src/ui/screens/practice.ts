@@ -1,7 +1,7 @@
 // Practice range (moving targets, 60 s) and precision drill (small static
 // targets, measures aim error in px at 1080p to validate calibration).
 
-import { MAG_SIZE, PICKUP_GRAB_SLACK } from '../../game/ammo';
+import { MAG_SIZE, pickupGrabSlack } from '../../game/ammo';
 import { button } from '../settingsPanel';
 import { COLORS, drawAmmo, drawComicCard, drawFaceCircle, drawPickup, drawSidearm, sidearmAnchors } from '../fx';
 import type { InputEvent } from '../input';
@@ -129,7 +129,8 @@ export class PracticeScreen implements Screen {
 
   private spawn(now: number): void {
     const { w, h } = this.app;
-    const baseR = 46 + Math.random() * 14;
+    const compact = Math.min(w, h) < 520;
+    const baseR = compact ? 34 + Math.random() * 10 : 46 + Math.random() * 14;
     const start = this.pickWaypoint(w, h, baseR);
     const goal = this.pickWaypoint(w, h, baseR);
     const depthScale = 0.85 + 0.3 * Math.max(0, Math.min(1, start.gy / Math.max(1, h)));
@@ -338,8 +339,9 @@ export class PracticeScreen implements Screen {
     } else {
       for (const t of this.targets) drawTarget(ctx, t, now);
     }
+    const slack = pickupGrabSlack(w, h);
     for (const p of ammo.pickups) {
-      const inRange = aims.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < p.r + PICKUP_GRAB_SLACK);
+      const inRange = aims.some((a) => Math.hypot(a.x - p.x, a.y - p.y) < p.r + slack);
       drawPickup(ctx, p, now, ammo.grabProgress.get(p.id) ?? 0, inRange);
     }
 
@@ -351,38 +353,43 @@ export class PracticeScreen implements Screen {
 
     const left = Math.max(0, ROUND_SEC - (now - this.startT) / 1000);
     const acc = this.shots ? (100 * this.hits) / this.shots : 0;
+    const compact = w < 520;
 
     // Top-left Score + Streak card
-    drawComicCard(ctx, 14, 14, 148, this.streak >= 2 ? 56 : 38);
-    ctx.font = '800 20px "Barlow Condensed", system-ui, sans-serif';
+    const scW = compact ? 106 : 148;
+    const pad = compact ? 10 : 14;
+    drawComicCard(ctx, pad, pad, scW, this.streak >= 2 ? (compact ? 48 : 56) : (compact ? 34 : 38));
+    ctx.font = `800 ${compact ? 17 : 20}px "Barlow Condensed", system-ui, sans-serif`;
     ctx.textAlign = 'left';
     ctx.fillStyle = COLORS.text;
-    ctx.fillText(`SCORE ${this.score}`, 25, 39);
+    ctx.fillText(`SCORE ${this.score}`, pad + 10, pad + (compact ? 22 : 25));
     if (this.streak >= 2) {
-      ctx.font = '700 12.5px "Space Grotesk", system-ui, sans-serif';
+      ctx.font = `700 ${compact ? 11 : 12.5}px "Space Grotesk", system-ui, sans-serif`;
       ctx.fillStyle = COLORS.pinch;
-      ctx.fillText(`STREAK ×${this.streak}`, 25, 59);
+      ctx.fillText(`STREAK ×${this.streak}`, pad + 10, pad + (compact ? 40 : 45));
     }
 
     // Top-center Timer pill
     const urgent = left <= 10;
-    drawComicCard(ctx, w / 2 - 44, 14, 88, 40, urgent ? 'rgba(180, 38, 28, 0.92)' : 'rgba(20, 22, 27, 0.86)', 10);
-    ctx.font = '800 24px "Barlow Condensed", system-ui, sans-serif';
+    const tmW = compact ? 66 : 88;
+    drawComicCard(ctx, w / 2 - tmW / 2, pad, tmW, compact ? 34 : 40, urgent ? 'rgba(180, 38, 28, 0.92)' : 'rgba(20, 22, 27, 0.86)', 10);
+    ctx.font = `800 ${compact ? 20 : 24}px "Barlow Condensed", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = urgent ? '#ffffff' : COLORS.text;
-    ctx.fillText(`${left.toFixed(0)}s`, w / 2, 42);
+    ctx.fillText(`${left.toFixed(0)}s`, w / 2, pad + (compact ? 24 : 28));
 
     // Top-right Hits & Accuracy card
-    drawComicCard(ctx, w - 150, 14, 136, 52);
+    const htW = compact ? 102 : 136;
+    drawComicCard(ctx, w - htW - pad, pad, htW, compact ? 44 : 52);
     ctx.textAlign = 'right';
-    ctx.font = '800 18px "Barlow Condensed", system-ui, sans-serif';
+    ctx.font = `800 ${compact ? 15 : 18}px "Barlow Condensed", system-ui, sans-serif`;
     ctx.fillStyle = COLORS.text;
-    ctx.fillText(`HITS ${this.hits}/${this.shots}`, w - 25, 36);
-    ctx.font = '600 12px "Space Grotesk", system-ui, sans-serif';
+    ctx.fillText(`HITS ${this.hits}/${this.shots}`, w - pad - 10, pad + (compact ? 19 : 22));
+    ctx.font = `600 ${compact ? 10.5 : 12}px "Space Grotesk", system-ui, sans-serif`;
     ctx.fillStyle = COLORS.dim;
-    ctx.fillText(`${fmt(acc)}% ACC`, w - 25, 54);
+    ctx.fillText(`${fmt(acc)}% ACC`, w - pad - 10, pad + (compact ? 35 : 40));
 
-    drawAmmo(ctx, ammo.ammo, MAG_SIZE, 28, h - 106);
+    drawAmmo(ctx, ammo.ammo, MAG_SIZE, compact ? 19 : 28, h - (compact ? 88 : 106), compact);
     drawPointers(ctx, this.app, ammo);
   }
 
