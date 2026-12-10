@@ -1,0 +1,29 @@
+{
+  "name": "shootr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Webcam hand-tracked finger-gun shooter with practice range and online 1v1 duels.",
+  "type": "module",
+  "scripts": {
+    "copy-wasm": "node scripts/copy-wasm.mjs",
+    "predev": "npm run copy-wasm",
+    "dev": "vite",
+    "prebuild": "npm run copy-wasm",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "docs:thresholds": "vite-node scripts/thresholds-table.ts"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.2",
+    "@types/three": "^0.187.0",
+    "peerjs": "1.5.5",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
+  }
+}
