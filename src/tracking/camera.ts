@@ -2,22 +2,22 @@ export async function openCamera(video: HTMLVideoElement): Promise<MediaStream> 
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Camera API unavailable. The page must be served over HTTPS (or localhost).');
   }
-  // Mobile browsers run MediaPipe much faster at 480x360 (still >2x MediaPipe's 224x224 input).
+  // Mobile browsers (especially iOS Safari during screen recording) ignore loose `ideal`
+  // sizes and open 720p+ unless `max` is set; <=480px is still >2x MediaPipe's 224x224 input.
   const isMobile = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600;
-  const idealW = isMobile ? 480 : 1280;
-  const idealH = isMobile ? 360 : 720;
+  const videoConstraints: MediaTrackConstraints = isMobile
+    ? { width: { ideal: 320, max: 480 }, height: { ideal: 240, max: 480 }, frameRate: { ideal: 30, max: 30 }, facingMode: 'user' }
+    : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 60 }, facingMode: 'user' };
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: {
-      width: { ideal: idealW },
-      height: { ideal: idealH },
-      frameRate: { ideal: 30, max: 60 },
-      facingMode: 'user',
-    },
+    video: videoConstraints,
   }).catch(async (e: unknown) => {
-    // Some cameras reject min:30; retry with looser constraints.
+    // Some cameras reject max/frameRate constraints; retry with looser constraints.
     if (e instanceof DOMException && e.name === 'OverconstrainedError') {
-      return navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: idealW }, height: { ideal: idealH }, facingMode: 'user' } });
+      return navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { width: { ideal: isMobile ? 320 : 1280 }, height: { ideal: isMobile ? 240 : 720 }, facingMode: 'user' },
+      });
     }
     throw e;
   });

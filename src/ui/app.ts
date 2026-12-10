@@ -325,7 +325,7 @@ export class App implements AppCtx {
 
   private resize(): void {
     const isMobile = Math.min(window.innerWidth, window.innerHeight) < 600;
-    this.dpr = Math.min(isMobile ? 1.5 : 2, window.devicePixelRatio || 1);
+    this.dpr = isMobile ? 1 : Math.min(2, window.devicePixelRatio || 1);
     this.w = window.innerWidth;
     this.h = window.innerHeight;
     this.canvas.width = Math.round(this.w * this.dpr);

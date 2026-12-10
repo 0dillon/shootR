@@ -253,6 +253,7 @@ export class Weapon3DView {
   private curOffX = 0;
   private curOffY = 0;
   private initialized = false;
+  private lastRenderAt = 0;
   private tmpVec = new THREE.Vector3();
 
   constructor(canvasId = 'weapon3d') {
@@ -613,6 +614,11 @@ export class Weapon3DView {
       this.muzzleLight.intensity = flashOn ? 24 * Math.pow(1 - flashAge / flashDur, 1.4) : 0;
     }
 
+    // On mobile, throttle 3D WebGL gun redraws to ~24 fps (unless a muzzle flash is active)
+    // so MediaPipe and iOS screen recording aren't starved for GPU time.
+    const isMobile = Math.min(w, h) < 600;
+    if (isMobile && !flashOn && now - this.lastRenderAt < 42) return;
+    this.lastRenderAt = now;
     this.renderer.render(this.scene, this.camera);
   }
 }

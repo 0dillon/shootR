@@ -20,13 +20,16 @@ export class DebugOverlay {
   private text: HTMLPreElement;
   visible = false;
 
-  // Graph history (primary hand): t, pitch, vel; plus fire markers.
+  // Graph history (primary hand): t, pitch, vel, aimX, aimY; plus fire/rewind markers.
   private ht = new Float64Array(HIST_CAP);
   private hp = new Float64Array(HIST_CAP);
   private hv = new Float64Array(HIST_CAP);
+  private hx = new Float64Array(HIST_CAP);
+  private hy = new Float64Array(HIST_CAP);
   private hHead = 0;
   private hSize = 0;
   private fires: number[] = [];
+  private rewinds: Array<{ fireX: number; fireY: number; nowX: number; nowY: number; born: number }> = [];
   private lastShot: { t: number; source: string } | null = null;
   private lastOut: PipelineOutput | null = null;
   private lastT = 0;
@@ -68,6 +71,8 @@ export class DebugOverlay {
       this.ht[i] = out.t;
       this.hp[i] = h.elev;
       this.hv[i] = h.pitchVel;
+      this.hx[i] = h.aim.x;
+      this.hy[i] = h.aim.y;
       this.hHead = (i + 1) % HIST_CAP;
       if (this.hSize < HIST_CAP) this.hSize++;
     }
@@ -75,6 +80,8 @@ export class DebugOverlay {
       if (e.type !== 'fire') continue;
       this.fires.push(e.t);
       this.lastShot = { t: e.t, source: e.source };
+      const fh = out.hands.find((x) => x.id === e.handId);
+      if (fh) this.rewinds.push({ fireX: e.x, fireY: e.y, nowX: fh.aim.x, nowY: fh.aim.y, born: now });
     }
     while (this.fires.length && this.fires[0] < out.t - HISTORY_MS) this.fires.shift();
   }
@@ -113,6 +120,83 @@ export class DebugOverlay {
       }
     }
     ctx.restore();
+
+    // Unmirrored overlay inside the debug camera box: ring-buffer trail,
+    // raw vs. One Euro aim dots, and pre-flick REWIND markers (all in one view).
+    if (this.hSize >= 2) {
+      const newestT = this.ht[(this.hHead - 1 + HIST_CAP) % HIST_CAP];
+      const maxPts = Math.min(this.hSize, 14);
+      ctx.strokeStyle = 'rgba(90, 169, 255, 0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      let started = false;
+      for (let k = maxPts - 1; k >= 0; k--) {
+        const idx = (this.hHead - 1 - k + HIST_CAP * 2) % HIST_CAP;
+        if (newestT - this.ht[idx] > 240) continue;
+        const px = this.hx[idx] * W;
+        const py = this.hy[idx] * CAM_H;
+        if (!started) {
+          ctx.moveTo(px, py);
+          started = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.stroke();
+      for (let k = maxPts - 1; k >= 1; k--) {
+        const idx = (this.hHead - 1 - k + HIST_CAP * 2) % HIST_CAP;
+        const age = newestT - this.ht[idx];
+        if (age > 240) continue;
+        const a = Math.max(0.2, 1 - age / 240);
+        ctx.fillStyle = `rgba(90, 169, 255, ${a * 0.9})`;
+        ctx.beginPath();
+        ctx.arc(this.hx[idx] * W, this.hy[idx] * CAM_H, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    if (out) {
+      for (const h of out.hands) {
+        ctx.strokeStyle = 'rgba(255, 90, 90, 0.95)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(h.aimRaw.x * W, h.aimRaw.y * CAM_H, 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(62, 224, 160, 0.95)';
+        ctx.beginPath();
+        ctx.arc(h.aim.x * W, h.aim.y * CAM_H, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    const now = performance.now();
+    this.rewinds = this.rewinds.filter((r) => now - r.born < 1200);
+    for (const r of this.rewinds) {
+      const a = Math.max(0, 1 - (now - r.born) / 1200);
+      const fx = r.fireX * W;
+      const fy = r.fireY * CAM_H;
+      const nx = r.nowX * W;
+      const ny = r.nowY * CAM_H;
+      ctx.strokeStyle = `rgba(255, 210, 74, ${a * 0.95})`;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(nx, ny);
+      ctx.lineTo(fx, fy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(fx, fy, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255, 210, 74, ${a})`;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '700 10px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('REWIND', Math.min(W - 44, fx + 9), fy + 3);
+    }
   }
 
   private drawGraph(): void {
