@@ -31,6 +31,9 @@ export class FlickDetector {
   lastVel = 0;
   private firedAt = 0;
   private rearmedAt = -Infinity;
+  private sawSlowAfterFire = false;
+  private sawReturnedAfterFire = false;
+  private slowAt = -Infinity;
   private prePitch = 0;
   private readonly result: FireResult = { x: 0, y: 0, startT: 0, peakVel: 0 };
 
@@ -39,6 +42,9 @@ export class FlickDetector {
     this.state = 'armed';
     this.lastVel = 0;
     this.rearmedAt = -Infinity;
+    this.sawSlowAfterFire = false;
+    this.sawReturnedAfterFire = false;
+    this.slowAt = -Infinity;
   }
 
   /**
@@ -49,6 +55,9 @@ export class FlickDetector {
   forceRefractory(t: number, pitch: number): void {
     this.state = 'refractory';
     this.firedAt = t;
+    this.sawSlowAfterFire = false;
+    this.sawReturnedAfterFire = false;
+    this.slowAt = -Infinity;
     this.prePitch = pitch;
   }
 
@@ -76,13 +85,30 @@ export class FlickDetector {
       // just-fired flick can never count as "returned" on the very next frame.
       const tol = Math.min(cfg.returnTolDeg, cfg.flickMinAngleDeg * 0.5);
       const returned = Math.abs(pitch - this.prePitch) <= tol;
-      if (elapsed >= cfg.minShotIntervalMs && (returned || elapsed >= cfg.refractoryMs) && vel < cfg.rearmVelDegS) {
-        this.state = 'armed';
-        this.rearmedAt = t;
+      // Record once the previous flick's upward motion has genuinely stopped (or returned),
+      // so low-FPS cameras (15-20 fps) don't stay locked in refractory when the next
+      // flick begins on the very frame `minShotIntervalMs` elapses.
+      if (elapsed >= 80) {
+        if (vel < cfg.rearmVelDegS) {
+          this.sawSlowAfterFire = true;
+          this.slowAt = t;
+        }
+        if (returned) this.sawReturnedAfterFire = true;
       }
-      return null;
+      if (
+        elapsed >= cfg.minShotIntervalMs &&
+        (returned || this.sawReturnedAfterFire || elapsed >= cfg.refractoryMs) &&
+        (vel < cfg.rearmVelDegS || this.sawSlowAfterFire)
+      ) {
+        this.state = 'armed';
+        this.rearmedAt = vel < cfg.rearmVelDegS ? t : this.slowAt;
+      } else {
+        return null;
+      }
     }
-    if (!enabled || !canFire || vel <= 0) return null;
+    // Allow slightly past-peak frames (vel > -rearmVelDegS) so low-FPS cameras that
+    // straddle the apex of a fast flick still register the shot cleanly.
+    if (!enabled || !canFire || vel <= -cfg.rearmVelDegS) return null;
 
     // Peak velocity (last 100 ms) and pitch rise (flickWindowMs) strictly AFTER
     // the last re-arm so a previous shot's motion can never trigger a double fire.
@@ -123,6 +149,9 @@ export class FlickDetector {
 
     this.state = 'refractory';
     this.firedAt = t;
+    this.sawSlowAfterFire = false;
+    this.sawReturnedAfterFire = false;
+    this.slowAt = -Infinity;
     this.prePitch = ring.get(C_PITCH, ks);
     const r = this.result;
     r.x = ring.get(C_AX, ks);
@@ -140,6 +169,9 @@ export class FlickDetector {
     if (this.ring.size === 0) return;
     this.state = 'refractory';
     this.firedAt = t;
+    this.sawSlowAfterFire = false;
+    this.sawReturnedAfterFire = false;
+    this.slowAt = -Infinity;
     // Mid-motion, so there is no pre-flick value to return to: re-arm on time only.
     this.prePitch = NaN;
   }

@@ -99,7 +99,7 @@ describe('flick fire', () => {
     expect(steadyAimY - peakAimY).toBeGreaterThan(0.1);
   });
 
-  for (const fps of [30, 60]) {
+  for (const fps of [15, 30, 60]) {
     it(`20 deliberate flicks @${fps}fps with noise -> 20 shots, no doubles`, () => {
       const p = makePipeline();
       const period = 900;
@@ -116,6 +116,18 @@ describe('flick fire', () => {
       for (let i = 1; i < f.length; i++) expect(f[i].t - f[i - 1].t).toBeGreaterThan(period * 0.7);
     });
   }
+
+  it('brisk rapid flicks @15fps (420ms spacing) do not drop due to refractory lock', () => {
+    const p = makePipeline();
+    const period = 420;
+    const ev = run(p, frames(15, 800 + 10 * period, (t) => {
+      const k = Math.floor((t - 800) / period);
+      const dt = t - 800 - k * period;
+      return gunHand({ pitch: 3 + (k >= 0 ? flickProfile(dt, 30, 85) : 0), noise: 0.0015 });
+    }, 19));
+    const f = fires(ev);
+    expect(f).toHaveLength(10);
+  });
 
   for (const pose of ['gun', 'gun1', 'open', 'fist'] as const) {
     it(`a hand flick fires with any finger pose (${pose})`, () => {
