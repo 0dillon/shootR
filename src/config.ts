@@ -240,6 +240,9 @@ export class ConfigStore {
             this.value.rearmVelDegS = DEFAULT_CONFIG.rearmVelDegS;
             this.value.minShotIntervalMs = DEFAULT_CONFIG.minShotIntervalMs;
           }
+          // Guard against runaway thresholds saved by uncapped mobile fire calibration.
+          if (this.value.flickVelDegS > 240) this.value.flickVelDegS = DEFAULT_CONFIG.flickVelDegS;
+          if (this.value.flickMinAngleDeg > 18) this.value.flickMinAngleDeg = DEFAULT_CONFIG.flickMinAngleDeg;
         } catch {
           /* ignore corrupt settings */
         }

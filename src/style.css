@@ -557,7 +557,10 @@ table.stats td:last-child { text-align: right; font-weight: 700; font-family: va
     padding: 5px 10px;
     font-size: 11px;
     max-width: calc(100vw - 96px);
+    pointer-events: auto;
+    cursor: pointer;
   }
   .setting { grid-template-columns: 1fr 105px 48px; }
   #debug { width: calc(100vw - 24px); }
+  #debug canvas { width: 100%; height: auto; }
 }

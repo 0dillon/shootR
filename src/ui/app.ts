@@ -116,6 +116,7 @@ export class App implements AppCtx {
 
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('keydown', (e) => this.onKey(e));
+    this.statusEl.addEventListener('click', () => this.overlay.toggle());
     this.resize();
     requestAnimationFrame((t) => this.loop(t));
     if (import.meta.env.DEV) (window as unknown as { __shootr: App }).__shootr = this;
@@ -323,7 +324,8 @@ export class App implements AppCtx {
   }
 
   private resize(): void {
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    const isMobile = Math.min(window.innerWidth, window.innerHeight) < 600;
+    this.dpr = Math.min(isMobile ? 1.5 : 2, window.devicePixelRatio || 1);
     this.w = window.innerWidth;
     this.h = window.innerHeight;
     this.canvas.width = Math.round(this.w * this.dpr);

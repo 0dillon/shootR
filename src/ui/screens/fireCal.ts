@@ -72,7 +72,10 @@ export class FireCalScreen implements Screen {
       const row = el('div', 'row');
       row.append(
         button('Accept', () => {
-          this.app.store.set({ flickVelDegS: x.flickVelDegS, flickMinAngleDeg: x.flickMinAngleDeg });
+          this.app.store.set({
+            flickVelDegS: Math.min(240, x.flickVelDegS),
+            flickMinAngleDeg: Math.min(18, x.flickMinAngleDeg),
+          });
           safeSet(KEY, JSON.stringify(x));
           this.app.sfx.success();
           this.app.done();

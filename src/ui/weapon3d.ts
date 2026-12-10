@@ -272,13 +272,15 @@ export class Weapon3DView {
   }
 
   private init(canvas: HTMLCanvasElement): void {
+    const isMobile = Math.min(window.innerWidth, window.innerHeight) < 600;
     const renderer = new THREE.WebGLRenderer({
       canvas,
       alpha: true,
-      antialias: true,
+      antialias: !isMobile,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    // On mobile, cap WebGL pixelRatio to 1 so Three.js doesn't starve MediaPipe's GPU delegate.
+    renderer.setPixelRatio(isMobile ? 1 : Math.min(2, window.devicePixelRatio || 1));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;

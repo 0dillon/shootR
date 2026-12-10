@@ -2,10 +2,10 @@ export async function openCamera(video: HTMLVideoElement): Promise<MediaStream> 
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Camera API unavailable. The page must be served over HTTPS (or localhost).');
   }
-  // Mobile browsers run MediaPipe 3-4x faster at 640x480 than 1280x720, keeping flick detection crisp.
-  const isMobile = typeof window !== 'undefined' && (Math.min(window.innerWidth, window.innerHeight) < 600 || 'ontouchstart' in window);
-  const idealW = isMobile ? 640 : 1280;
-  const idealH = isMobile ? 480 : 720;
+  // Mobile browsers run MediaPipe much faster at 480x360 (still >2x MediaPipe's 224x224 input).
+  const isMobile = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600;
+  const idealW = isMobile ? 480 : 1280;
+  const idealH = isMobile ? 360 : 720;
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
     video: {
